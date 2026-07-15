@@ -1,0 +1,26 @@
+all:
+  children:
+    linux:
+      hosts:
+        streamrtn1:
+        streamrtn2:
+        streamrtn3:
+        streamrtn4:
+    raspberrypi:
+      hosts:
+        streamrtn1:
+        streamrtn2:
+        streamrtn3:
+        streamrtn4:
+    docker:
+      hosts:
+        streampc:
+    macos:
+      hosts:
+        streampc:
+    docker_arm:
+      hosts:
+        streamrtn1:
+        streamrtn2:
+        streamrtn3:
+        streamrtn4:

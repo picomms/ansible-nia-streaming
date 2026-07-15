@@ -1,0 +1,17 @@
+---
+roles:
+  - name: geerlingguy.security
+  - name: geerlingguy.docker
+  - name: geerlingguy.firewall
+  - name: viasite-ansible.zsh
+  - name: gantsign.oh-my-zsh
+  - name: geerlingguy.nfs
+  - name: elliotweiser.osx-command-line-tools
+  - name: geerlingguy.docker_arm
+  - name: geerlingguy.pip
+
+collections:
+  - name: community.docker
+  - name: community.general
+  - name: ansible.posix
+  - name: geerlingguy.mac

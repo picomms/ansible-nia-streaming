@@ -1,0 +1,37 @@
+---
+# =============================================================================
+# CONNECTION & AUTHENTICATION
+# =============================================================================
+ansible_host: "{{ ssh_hosts.streamrtn1.ip }}"
+ansible_user: "{{ ssh_hosts.streamrtn1.user }}"
+ansible_connection: ssh
+ansible_become_user: root
+ansible_become_pass: "{{ ssh_hosts.streamrtn1.password }}"
+ansible_python_interpreter: "/usr/bin/python3"
+
+# =============================================================================
+# PACKAGE REPOSITORY CONFIGURATION
+# =============================================================================
+# Additional PPAs for graphics drivers and specialized software
+apt_ppa_repos: []
+
+# =============================================================================
+# HOSTNAME CONFIGURATION
+# =============================================================================
+hostname: "{{ ssh_hosts.streamrtn1.hostname }}"
+
+# =============================================================================
+# APT PACKAGE INSTALLATION
+# =============================================================================
+
+apt_install: []
+
+docker_users:
+  - "{{ ansible_user }}" # Primary user Docker access
+  - root # Administrative Docker access
+
+# =============================================================================
+# PI SLICE DEPLOYMENT
+# =============================================================================
+pi_slice_host_id: "streamrtn1"
+pi_slice_tunnel_token: "{{ pi_slice.hosts.streamrtn1.tunnel_token }}"

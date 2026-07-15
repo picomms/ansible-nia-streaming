@@ -1,0 +1,147 @@
+---
+- name: Prepare Pi slice hosts
+  hosts: raspberrypi
+  become: true
+  vars_files:
+    - vault/secrets.yml
+  vars:
+    pi_slice_repo_dir: "{{ ansible_user_home }}/code/docker-slice-pi"
+  tasks:
+    - name: Ensure code workspace directory exists
+      ansible.builtin.file:
+        path: "{{ ansible_user_home }}/code"
+        state: directory
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: "0755"
+
+    - name: Install GitHub CLI apt keyring
+      ansible.builtin.get_url:
+        url: https://cli.github.com/packages/githubcli-archive-keyring.gpg
+        dest: /usr/share/keyrings/githubcli-archive-keyring.gpg
+        mode: "0644"
+
+    - name: Add GitHub CLI apt repository
+      ansible.builtin.deb822_repository:
+        name: github-cli
+        types: deb
+        uris: https://cli.github.com/packages
+        suites: stable
+        components:
+          - main
+        architectures: "{{ gh_apt_arch }}"
+        signed_by: /usr/share/keyrings/githubcli-archive-keyring.gpg
+        state: present
+        install_python_debian: true
+      vars:
+        gh_apt_arch: >-
+          {{
+            {
+              'x86_64': 'amd64',
+              'aarch64': 'arm64',
+              'armv7l': 'armhf',
+              'armv6l': 'armhf'
+            }.get(ansible_facts['architecture'], ansible_facts['architecture'])
+          }}
+
+    - name: Install GitHub CLI
+      ansible.builtin.apt:
+        name: gh
+        state: present
+        update_cache: true
+
+    - name: Install Docker Compose plugin
+      ansible.builtin.apt:
+        name: docker-compose-plugin
+        state: present
+        update_cache: true
+
+    - name: Check GitHub CLI auth status
+      ansible.builtin.command:
+        cmd: gh auth status
+      become: true
+      become_user: "{{ ansible_user }}"
+      register: gh_auth_status
+      changed_when: false
+      failed_when: false
+
+    - name: Authenticate GitHub CLI with vault token
+      ansible.builtin.command:
+        cmd: gh auth login --hostname github.com --git-protocol https --with-token
+        stdin: "{{ github.token }}"
+      become: true
+      become_user: "{{ ansible_user }}"
+      no_log: true
+      register: gh_auth_login
+      changed_when: gh_auth_login.rc == 0
+      when:
+        - gh_auth_status.rc != 0
+        - github.token | default('') | length > 0
+
+    - name: Fail when GitHub CLI token is missing and auth failed
+      ansible.builtin.fail:
+        msg: >-
+          gh is not authenticated on {{ inventory_hostname }} and github.token
+          is empty in vault/secrets.yml. Set a classic PAT with repo scope.
+      when:
+        - gh_auth_status.rc != 0
+        - github.token | default('') | length == 0
+
+    - name: Verify GitHub CLI authentication
+      ansible.builtin.command:
+        cmd: gh auth status
+      become: true
+      become_user: "{{ ansible_user }}"
+      register: gh_auth_verify
+      changed_when: false
+      failed_when: gh_auth_verify.rc != 0
+
+    - name: Configure GitHub CLI credential helper
+      community.general.git_config:
+        name: credential.helper
+        value: "!gh auth git-credential"
+        scope: global
+      become: true
+      become_user: "{{ ansible_user }}"
+
+- name: Deploy docker-slice-pi
+  hosts: raspberrypi
+  become: false
+  vars_files:
+    - vault/secrets.yml
+  vars:
+    pi_slice_repo_dir: "{{ ansible_user_home }}/code/docker-slice-pi"
+    pi_slice_tunnel_token: "{{ pi_slice.hosts[inventory_hostname].tunnel_token }}"
+  tasks:
+    - name: Require per-host tunnel token
+      ansible.builtin.assert:
+        that:
+          - pi_slice_host_id is defined
+          - pi_slice_host_id | length > 0
+          - pi_slice_tunnel_token | default('') | length > 0
+        fail_msg: >-
+          Set pi_slice_host_id in host_vars and
+          pi_slice.hosts.{{ inventory_hostname }}.tunnel_token in vault.
+
+    - name: Clone or update docker-slice-pi
+      ansible.builtin.git:
+        repo: "{{ pi_slice.repo_url }}"
+        dest: "{{ pi_slice_repo_dir }}"
+        version: main
+        update: true
+        accept_hostkey: true
+
+    - name: Template docker-slice-pi .env
+      ansible.builtin.template:
+        src: docker-slice-pi.env.j2
+        dest: "{{ pi_slice_repo_dir }}/.env"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: "0600"
+      no_log: true
+
+    - name: Start docker-slice-pi compose stack
+      community.docker.docker_compose_v2:
+        project_src: "{{ pi_slice_repo_dir }}"
+        state: present
+      register: pi_slice_compose

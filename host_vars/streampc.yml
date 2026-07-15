@@ -1,0 +1,9 @@
+---
+# =============================================================================
+# CONNECTION & AUTHENTICATION
+# =============================================================================
+ansible_host: "{{ ssh_hosts.streampc.ip }}"
+ansible_user: "{{ ssh_hosts.streampc.user }}"
+ansible_connection: ssh
+ansible_become_user: root
+ansible_become_pass: "{{ ssh_hosts.streampc.password }}"

@@ -1,0 +1,39 @@
+---
+- name: Setup System Provisioning
+  hosts: linux
+  become: true
+  vars_files:
+    - vault/secrets.yml
+  tasks:
+    - name: Install basics
+      ansible.builtin.include_tasks: "{{ playbook_dir }}/tasks/linux.yml"
+  roles:
+    - role: geerlingguy.security
+      tags: [linux]
+
+- name: Setup Oh My Zsh
+  hosts: linux
+  vars_files:
+    - vault/secrets.yml
+  roles:
+    - role: gantsign.oh-my-zsh
+      tags: [linux]
+
+- name: Setup PIP
+  hosts: linux
+  become: true
+  vars_files:
+    - vault/secrets.yml
+  roles:
+    - role: geerlingguy.pip
+      tags: [linux]
+
+- name: Setup Docker on Raspberry Pi
+  hosts: docker_arm
+  become: true
+  vars_files:
+    - vault/secrets.yml
+  roles:
+    - role: geerlingguy.docker_arm
+      become: true
+      tags: [docker_arm, linux, raspberrypi]
