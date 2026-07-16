@@ -35,3 +35,9 @@ docker_users:
 # =============================================================================
 pi_slice_host_id: "streamrtn4"
 pi_slice_tunnel_token: "{{ pi_slice.hosts.streamrtn4.tunnel_token }}"
+
+webpresentor:
+  primary:
+    url: "{{ bmd_wp.wp7.url }}"
+  secondary:
+    url: "{{ bmd_wp.wp8.url }}"
